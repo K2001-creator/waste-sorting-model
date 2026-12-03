@@ -4,7 +4,9 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
+import sys
 
 from _common import DEFAULT_WEIGHTS, existing_file
 
@@ -19,6 +21,7 @@ def main():
     parser.add_argument("--iou", type=float, default=0.7, help="NMS IoU threshold")
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/predict"))
     parser.add_argument("--save", action="store_true", help="Also save annotated images/video")
+    parser.add_argument("--show", action="store_true", help="Display live annotated detections (Q to quit)")
     args = parser.parse_args()
     if not 0 <= args.conf <= 1 or not 0 <= args.iou <= 1 or args.imgsz <= 0:
         parser.error("conf and iou must be in [0, 1]; imgsz must be positive.")
@@ -26,6 +29,10 @@ def main():
         weights = existing_file(args.weights)
     except ValueError as error:
         parser.error(str(error))
+
+    # Prefer DirectShow for local Windows webcams; MSMF can stall during startup.
+    if sys.platform == "win32" and args.source.isdecimal():
+        os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_MSMF", "0")
 
     from ultralytics import YOLO
 
@@ -35,7 +42,7 @@ def main():
     source = int(args.source) if args.source.isdecimal() else args.source
     results = model.predict(
         source=source, imgsz=args.imgsz, conf=args.conf, iou=args.iou,
-        device=args.device, stream=True, save=args.save,
+        device=args.device, stream=True, save=args.save, show=args.show,
         project=str(output.parent), name=output.name, exist_ok=True,
     )
     count = 0
